@@ -6,6 +6,8 @@
 
 **Together in every frame.**
 
+by [lovecoer](https://github.com/lovecoer)
+
 Watch together, even when you're miles apart.
 
 [![Download Streamlet](https://img.shields.io/badge/Download-Streamlet-7656A6?style=for-the-badge&logo=googlechrome&logoColor=white)](https://github.com/lovecoer/streamlet/releases/latest)
@@ -70,13 +72,18 @@ Streamlet is not yet available on the Chrome Web Store.
 
 Grab some popcorn and enjoy.
 
-## Privacy
+## Privacy by design
 
-Streamlet synchronizes playback rather than broadcasting
-your screen or redistributing video content.
+Watching together shouldn't come at the expense of your privacy.
 
-Each participant streams independently from the original
-provider and must have their own authorized access.
+- **No account required.** Join a watch party without providing an email address or personal information.
+- **No screen sharing or recording.** Video content is streamed independently on each participant's device.
+- **No access to streaming credentials.** Streamlet does not require your streaming account passwords.
+- **Temporary room data.** Room codes, display names, shared webpage URLs, playback activity and chat messages are processed to keep participants connected. Room history is temporary.
+- **Website permissions.** Access is requested when needed to detect and synchronize video playback.
+- **Local preferences.** Your display name and extension preferences are saved locally in your browser.
+
+Each participant must have their own authorized access to the content being watched.
 
 ## Availability
 
