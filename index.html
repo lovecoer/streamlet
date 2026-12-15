@@ -1,0 +1,1202 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Streamlet</title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      background: #101012;
+      color: white;
+      font-family: -apple-system, sans-serif;
+      max-width: 1000px;
+      margin: auto;
+      padding: 24px;
+    }
+    h1 {
+      font-size: 36px;
+      margin-bottom: 4px;
+    }
+    p {
+      color: #999;
+    }
+    video {
+      width: 100%;
+      background: black;
+      border-radius: 16px;
+    }
+    .source-bar {
+      display: flex;
+      gap: 8px;
+      margin: 24px 0 8px;
+    }
+    input {
+      flex: 1;
+      min-width: 0;
+      background: #222225;
+      border: 1px solid #333;
+      border-radius: 10px;
+      padding: 14px;
+      color: white;
+      font-size: 16px;
+    }
+    button {
+      background: white;
+      color: black;
+      border: none;
+      border-radius: 10px;
+      padding: 12px 18px;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .status {
+      display: flex;
+      justify-content: space-between;
+      padding: 14px 0;
+      font-size: 14px;
+    }
+    #connection {
+      color: #f59e0b;
+    }
+    #participants {
+      color: #999;
+    }
+    #notice {
+      color: #f59e0b;
+      overflow-wrap: anywhere;
+    }
+  
+    .panel {
+      background: #202024;
+      border: 1px solid #303035;
+      border-radius: 16px;
+      padding: 20px;
+      margin: 20px 0;
+    }
+    .panel input {
+      width: 100%;
+      margin-bottom: 10px;
+    }
+    .actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin: 12px 0;
+    }
+    .secondary {
+      background: #303035;
+      color: white;
+    }
+    .danger {
+      background: #402326;
+      color: #ff9999;
+    }
+    [hidden] {
+      display: none !important;
+    }
+    #participantList {
+      line-height: 1.8;
+      color: #ccc;
+    }
+  
+    .source-chip {
+      background: #303035;
+      color: white;
+      border-radius: 10px;
+    }
+
+    .source-chip.active {
+      background: white;
+      color: black;
+    }
+
+    .source-item {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .source-remove {
+      background: transparent;
+      color: #999;
+      padding: 8px;
+    }
+
+    button:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+
+    #sourceList {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin: 16px 0;
+    }
+  </style>
+</head>
+<body>
+  <h1>streamlet.</h1>
+  <p>Together in every frame.</p>
+
+  
+  <section id="lobby">
+    <div class="panel">
+      <h2>Watch together</h2>
+      <input id="displayName"
+        placeholder="Your name" maxlength="30">
+      <button id="createRoom">Create room</button>
+    </div>
+
+    <div class="panel">
+      <h2>Join a watch party</h2>
+      <input id="roomInput"
+        placeholder="Enter room code"
+        maxlength="6"
+        autocapitalize="characters">
+      <button id="joinRoom">Join room</button>
+    </div>
+
+    <p id="lobbyNotice"></p>
+  </section>
+
+  <section id="watchRoom" hidden>
+    <div class="panel">
+      <p>ROOM CODE</p>
+      <h2 id="roomCode"></h2>
+
+      <div class="actions">
+        <button id="copyInvite">Copy invitation</button>
+        <button id="leaveRoom" class="secondary">
+          Leave room
+        </button>
+        <button id="endRoom" class="danger" hidden>
+          End room
+        </button>
+      </div>
+
+      <label id="hostSettings" hidden>
+        <input id="sharedControls" type="checkbox"
+          style="width:auto;margin:0">
+        Allow everyone to control playback
+      </label>
+
+      <p id="roomRole"></p>
+    </div>
+
+  <form class="source-bar" id="sourceForm">
+    <input
+      id="videoUrl"
+      type="url"
+      placeholder="Paste a video link..."
+      autocomplete="off"
+      required>
+    <button type="submit">Load video</button>
+  </form>
+
+  <div class="status">
+    <span id="connection">Connecting...</span>
+    <span id="syncStatus" style="color:#999">Waiting for sync...</span>
+    <span id="participants">0 connected</span>
+  </div>
+
+  <video id="player" controls playsinline preload="auto"></video>
+
+  
+  <div id="qualityBar" style="
+    display:flex;
+    align-items:center;
+    flex-wrap:wrap;
+    gap:12px;
+    margin:14px 0;
+  ">
+    <label for="qualitySelect">Video quality</label>
+
+    <select id="qualitySelect" style="
+      background:#222225;
+      color:white;
+      border:1px solid #333;
+      border-radius:8px;
+      padding:10px;
+      font-size:14px;
+    " disabled>
+      <option value="-1">Auto</option>
+    </select>
+
+    <span id="qualityStatus" style="
+      color:#999;
+      font-size:13px;
+    "></span>
+  </div>
+  
+  
+  <div class="panel">
+    <h3>Subtitles</h3>
+
+    <div class="actions">
+      <button id="addSubtitle" class="secondary">
+        + Add subtitles
+      </button>
+
+      <button id="removeSubtitle" class="secondary" disabled>
+        Remove subtitles
+      </button>
+    </div>
+
+    <input id="subtitleFile"
+      type="file" accept=".srt,.vtt" hidden>
+
+    <p id="subtitleStatus">Subtitles off</p>
+  </div>
+
+  <p id="notice"></p>
+
+
+  <div class="panel">
+    <h3>Video sources</h3>
+
+    <div id="sourceList"></div>
+    <p id="sourceCount">No alternative sources added.</p>
+
+    <button id="toggleAddSource" class="secondary">
+      + Add source
+    </button>
+
+    <form id="addSourceForm" hidden
+      style="margin-top:16px">
+
+      <input id="sourceName"
+        placeholder="Source name (optional)"
+        maxlength="40">
+
+      <input id="sourceUrl"
+        type="url"
+        placeholder="Paste alternative video URL"
+        required>
+
+      <div class="actions">
+        <button type="submit">Add source</button>
+        <button type="button" id="cancelAddSource"
+          class="secondary">Cancel</button>
+      </div>
+    </form>
+
+    <p>Use alternative sources of the same video.</p>
+  </div>
+
+
+  
+    <div class="panel">
+      <h3>Participants</h3>
+      <div id="participantList"></div>
+    </div>
+    <p>Phase 0.7.6.1 — Subtitle support</p>
+  </section>
+
+
+  <script src="/vendor/hls.min.js"></script>
+  <script src="/vendor/dash.all.min.js"></script>
+  <script>
+    const player = document.getElementById('player');
+    const connection = document.getElementById('connection');
+    const participants = document.getElementById('participants');
+    const notice = document.getElementById('notice');
+    const videoUrl = document.getElementById('videoUrl');
+    const sourceForm = document.getElementById('sourceForm');
+
+    const protocol = location.protocol === 'https:' ? 'wss:' : 'ws:';
+    const socket = new WebSocket(`${protocol}//${location.host}`);
+
+    let applyingRemote = false;
+    let pendingState = null;
+    let currentSource = '';
+
+    let roomCode = '';
+    let participantId = '';
+    let hostId = '';
+    let sharedControls = true;
+
+    const $ = id => document.getElementById(id);
+
+    function send(data) {
+      if (socket.readyState !== WebSocket.OPEN) {
+        $('lobbyNotice').textContent =
+          'Not connected to the server.';
+        notice.textContent = 'Not connected.';
+        return;
+      }
+
+      socket.send(JSON.stringify(data));
+    }
+
+    function canControl() {
+      return roomCode &&
+        (participantId === hostId || sharedControls);
+    }
+
+    $('createRoom').onclick = () => {
+      send({
+        type: 'createRoom',
+        name: $('displayName').value
+      });
+    };
+
+    $('joinRoom').onclick = () => {
+      send({
+        type: 'joinRoom',
+        name: $('displayName').value,
+        roomCode: $('roomInput').value.trim().toUpperCase()
+      });
+    };
+
+    $('leaveRoom').onclick = () => {
+      send({type: 'leaveRoom'});
+    };
+
+    $('endRoom').onclick = () => {
+      if (confirm('End this room for everyone?')) {
+        send({type: 'endRoom'});
+      }
+    };
+
+    $('sharedControls').onchange = event => {
+      send({
+        type: 'setControls',
+        sharedControls: event.target.checked
+      });
+    };
+
+    $('copyInvite').onclick = async () => {
+      const url = new URL(location.href);
+      url.searchParams.set('room', roomCode);
+
+      try {
+        await navigator.clipboard.writeText(url.href);
+        notice.textContent = 'Invitation copied!';
+      } catch {
+        prompt('Copy this invitation link:', url.href);
+      }
+    };
+
+    const invitedRoom =
+      new URLSearchParams(location.search).get('room');
+
+    if (invitedRoom) {
+      $('roomInput').value = invitedRoom;
+    }
+
+
+    let roomSources = [];
+    let activeSourceId = null;
+
+    function renderSources() {
+      const list = $('sourceList');
+      list.replaceChildren();
+
+      $('sourceCount').textContent = roomSources.length
+        ? roomSources.length + ' source(s) available'
+        : 'No alternative sources added.';
+
+      $('toggleAddSource').disabled = !canControl();
+
+      if (!canControl()) {
+        $('addSourceForm').hidden = true;
+      }
+
+      for (const source of roomSources) {
+        const item = document.createElement('div');
+        item.className = 'source-item';
+
+        const button = document.createElement('button');
+        const active = source.id === activeSourceId;
+
+        button.className =
+          'source-chip' + (active ? ' active' : '');
+
+        button.textContent = source.name;
+        button.disabled = !canControl();
+        button.setAttribute('aria-pressed', String(active));
+
+        button.onclick = () => {
+          send({
+            type: 'selectSource',
+            sourceId: source.id
+          });
+        };
+
+        item.appendChild(button);
+
+        if (!active && canControl()) {
+          const remove = document.createElement('button');
+
+          remove.className = 'source-remove';
+          remove.textContent = '×';
+          remove.title = 'Remove ' + source.name;
+          remove.setAttribute('aria-label',
+            'Remove ' + source.name);
+
+          remove.onclick = () => {
+            if (confirm('Remove ' + source.name + '?')) {
+              send({
+                type: 'removeSource',
+                sourceId: source.id
+              });
+            }
+          };
+
+          item.appendChild(remove);
+        }
+
+        list.appendChild(item);
+      }
+    }
+
+    $('toggleAddSource').onclick = () => {
+      if (!canControl()) return;
+
+      $('addSourceForm').hidden =
+        !$('addSourceForm').hidden;
+    };
+
+    $('cancelAddSource').onclick = () => {
+      $('addSourceForm').hidden = true;
+    };
+
+    $('addSourceForm').onsubmit = event => {
+      event.preventDefault();
+
+      if (!canControl()) return;
+
+      send({
+        type: 'addSource',
+        name: $('sourceName').value.trim(),
+        url: $('sourceUrl').value.trim()
+      });
+    };
+
+    function updatePermissions() {
+      renderSources();
+      const isHost = participantId === hostId;
+
+      $('hostSettings').hidden = !isHost;
+      $('endRoom').hidden = !isHost;
+      $('sharedControls').checked = sharedControls;
+
+      $('roomRole').textContent = isHost
+        ? 'You are the host'
+        : sharedControls
+          ? 'Shared playback controls'
+          : 'Host-only playback controls';
+
+      videoUrl.disabled = !canControl();
+      sourceForm.querySelector('button').disabled =
+        !canControl();
+    }
+
+    function resetRoom(message) {
+      clearSubtitles();
+      roomSources = [];
+      activeSourceId = null;
+      $('addSourceForm').reset();
+      $('addSourceForm').hidden = true;
+      $('sourceList').replaceChildren();
+      roomCode = '';
+      participantId = '';
+      hostId = '';
+      revision++;
+      applyingRemote = true;
+      pendingState = null;
+      currentSource = '';
+
+      player.pause();
+      destroyHls();
+      player.removeAttribute('src');
+      player.load();
+
+      $('watchRoom').hidden = true;
+      $('lobby').hidden = false;
+      $('lobbyNotice').textContent = message || '';
+      $('participantList').replaceChildren();
+      videoUrl.value = '';
+      notice.textContent = '';
+
+      applyingRemote = false;
+    }
+
+    let revision = 0;
+    let lastLocalAction = 0;
+    const syncStatus = document.getElementById('syncStatus');
+
+    socket.onopen = () => {
+      connection.textContent = '● Connected';
+      connection.style.color = '#4ade80';
+    };
+
+    socket.onclose = () => {
+      connection.textContent = '● Disconnected';
+      connection.style.color = '#ef4444';
+    };
+
+    sourceForm.addEventListener('submit', event => {
+      event.preventDefault();
+
+      if (socket.readyState !== WebSocket.OPEN) {
+        notice.textContent = 'Not connected to the server.';
+        return;
+      }
+
+      notice.textContent = '';
+
+      socket.send(JSON.stringify({
+        type: 'loadVideo',
+        videoUrl: videoUrl.value.trim()
+      }));
+    });
+
+    function sendEvent(type) {
+      if (
+        applyingRemote ||
+        !currentSource ||
+        socket.readyState !== WebSocket.OPEN
+      ) return;
+
+      lastLocalAction = Date.now();
+      player.playbackRate = 1;
+
+      socket.send(JSON.stringify({
+        type,
+        currentTime: player.currentTime,
+        playing: !player.paused && !player.ended
+      }));
+    }
+
+    player.addEventListener('play', () => sendEvent('play'));
+    player.addEventListener('pause', () => sendEvent('pause'));
+    player.addEventListener('seeked', () => sendEvent('seek'));
+
+
+
+    let hls = null;
+    let dash = null;
+
+    const qualitySelect =
+      document.getElementById('qualitySelect');
+
+    const qualityStatus =
+      document.getElementById('qualityStatus');
+
+    function resetQuality(message = '') {
+      qualitySelect.replaceChildren(
+        new Option('Auto', '-1')
+      );
+
+      qualitySelect.disabled = true;
+      qualityStatus.textContent = message;
+    }
+
+    function qualityLabel(height) {
+      if (!height) return 'Unknown';
+      if (height === 2160) return '2160p · 4K';
+      if (height === 1440) return '1440p · QHD';
+      if (height === 1080) return '1080p · Full HD';
+      if (height === 720) return '720p · HD';
+
+      return height + 'p';
+    }
+
+    function populateQuality() {
+      if (!hls) return;
+
+      resetQuality();
+
+      const levels = hls.levels
+        .map((level, index) => ({
+          height: level.height,
+          bitrate: level.bitrate,
+          index
+        }))
+        .filter(level => level.height > 0)
+        .sort((a, b) =>
+          b.height - a.height ||
+          b.bitrate - a.bitrate
+        );
+
+      const seen = new Set();
+
+      for (const level of levels) {
+        if (seen.has(level.height)) continue;
+
+        seen.add(level.height);
+
+        qualitySelect.add(new Option(
+          qualityLabel(level.height),
+          String(level.index)
+        ));
+      }
+
+      qualitySelect.disabled = seen.size < 2;
+      qualityStatus.textContent =
+        seen.size > 1
+          ? 'Adaptive streaming'
+          : 'Single resolution';
+    }
+
+    qualitySelect.addEventListener('change', () => {
+      if (dash) {
+        const level = Number(qualitySelect.value);
+
+        dash.updateSettings({
+          streaming: {
+            abr: {
+              autoSwitchBitrate: {
+                video: level === -1
+              }
+            }
+          }
+        });
+
+        if (level >= 0) {
+          dash.setQualityFor('video', level);
+        }
+
+        return;
+      }
+
+      if (!hls) return;
+
+      const level = Number(qualitySelect.value);
+
+      if (level === -1 ||
+          (Number.isInteger(level) &&
+           level >= 0 &&
+           level < hls.levels.length)) {
+        hls.loadLevel = level;
+      }
+    });
+
+    player.addEventListener('loadedmetadata', () => {
+      if (!hls && !dash && player.videoHeight) {
+        qualityStatus.textContent =
+          'Current: ' + qualityLabel(player.videoHeight);
+      }
+    });
+
+    player.addEventListener('resize', () => {
+      if (!hls && !dash && player.videoHeight) {
+        qualityStatus.textContent =
+          'Current: ' + qualityLabel(player.videoHeight);
+      }
+    });
+
+
+    function destroyHls() {
+      destroyDash();
+      resetQuality();
+      if (hls) {
+        hls.destroy();
+        hls = null;
+      }
+    }
+
+
+    function destroyDash() {
+      if (dash) {
+        const instance = dash;
+        dash = null;
+        instance.reset();
+      }
+    }
+
+    function populateDashQuality() {
+      if (!dash) return;
+
+      resetQuality();
+
+      const levels = dash.getBitrateInfoListFor('video')
+        .filter(level => level.height > 0)
+        .sort((a, b) =>
+          b.height - a.height ||
+          b.bitrate - a.bitrate
+        );
+
+      const seen = new Set();
+
+      for (const level of levels) {
+        if (seen.has(level.height)) continue;
+
+        seen.add(level.height);
+
+        qualitySelect.add(new Option(
+          qualityLabel(level.height),
+          String(level.qualityIndex)
+        ));
+      }
+
+      qualitySelect.disabled = seen.size < 2;
+      qualityStatus.textContent = 'Adaptive DASH streaming';
+    }
+
+    function loadDash(url) {
+      if (!window.dashjs) {
+        notice.textContent = 'DASH player unavailable.';
+        applyingRemote = false;
+        pendingState = null;
+        return;
+      }
+
+      try {
+        const instance = dashjs.MediaPlayer().create();
+        dash = instance;
+
+        instance.on(
+          dashjs.MediaPlayer.events.STREAM_INITIALIZED,
+          () => {
+            if (dash === instance) {
+              populateDashQuality();
+            }
+          }
+        );
+
+        instance.on(
+          dashjs.MediaPlayer.events.QUALITY_CHANGE_RENDERED,
+          event => {
+            if (dash !== instance ||
+                event.mediaType !== 'video') return;
+
+            const level = instance
+              .getBitrateInfoListFor('video')
+              .find(l => l.qualityIndex === event.newQuality);
+
+            if (level) {
+              qualityStatus.textContent =
+                'Current: ' + qualityLabel(level.height);
+            }
+          }
+        );
+
+        instance.on(
+          dashjs.MediaPlayer.events.ERROR,
+          event => {
+            if (dash !== instance) return;
+
+            console.error('DASH error:', event);
+            notice.textContent =
+              'DASH playback error. Check source compatibility.';
+          }
+        );
+
+        instance.initialize(player, url, false);
+
+      } catch (error) {
+        console.error(error);
+        destroyDash();
+        pendingState = null;
+        applyingRemote = false;
+        notice.textContent =
+          'DASH playback is unavailable on this device.';
+      }
+    }
+
+
+    let localSubtitleTrack = null;
+    let localSubtitleUrl = null;
+
+    function clearSubtitles() {
+      if (localSubtitleTrack) {
+        localSubtitleTrack.remove();
+        localSubtitleTrack = null;
+      }
+
+      if (localSubtitleUrl) {
+        URL.revokeObjectURL(localSubtitleUrl);
+        localSubtitleUrl = null;
+      }
+
+      $('subtitleStatus').textContent = 'Subtitles off';
+      $('removeSubtitle').disabled = true;
+      $('subtitleFile').value = '';
+    }
+
+    function convertSrtToVtt(text) {
+      return 'WEBVTT\n\n' +
+        text.replace(/^\uFEFF/, '')
+          .replace(/\r\n?/g, '\n')
+          .trim()
+          .replace(
+            /(\d{2}:\d{2}:\d{2}),(\d{3})/g,
+            '$1.$2'
+          ) + '\n';
+    }
+
+    $('addSubtitle').onclick = () => {
+      $('subtitleFile').click();
+    };
+
+    $('removeSubtitle').onclick = clearSubtitles;
+
+    $('subtitleFile').onchange = async event => {
+      const file = event.target.files[0];
+
+      if (!file) return;
+
+      if (file.size > 5 * 1024 * 1024) {
+        $('subtitleStatus').textContent =
+          'Subtitle file exceeds 5 MB.';
+        return;
+      }
+
+      const sourceAtSelection = currentSource;
+
+      try {
+        let text = await file.text();
+
+        if (sourceAtSelection !== currentSource ||
+            !roomCode) return;
+
+        if (file.name.toLowerCase().endsWith('.srt')) {
+          text = convertSrtToVtt(text);
+        } else if (!file.name.toLowerCase().endsWith('.vtt')) {
+          throw new Error('Unsupported subtitle format.');
+        }
+
+        text = text.replace(/^\uFEFF/, '');
+
+        if (!text.startsWith('WEBVTT')) {
+          throw new Error('Invalid subtitle file.');
+        }
+
+        clearSubtitles();
+
+        const blob = new Blob([text], {
+          type: 'text/vtt'
+        });
+
+        localSubtitleUrl = URL.createObjectURL(blob);
+
+        const track = document.createElement('track');
+
+        track.kind = 'subtitles';
+        track.label = file.name;
+        track.srclang = 'und';
+        track.src = localSubtitleUrl;
+        track.default = true;
+
+        localSubtitleTrack = track;
+
+        track.addEventListener('load', () => {
+          if (localSubtitleTrack !== track) return;
+
+          track.track.mode = 'showing';
+
+          $('subtitleStatus').textContent =
+            file.name + ' · Enabled';
+        });
+
+        track.addEventListener('error', () => {
+          if (localSubtitleTrack !== track) return;
+
+          $('subtitleStatus').textContent =
+            'Unable to load subtitles.';
+        });
+
+        player.appendChild(track);
+        track.track.mode = 'showing';
+
+        $('subtitleStatus').textContent =
+          'Loading subtitles...';
+
+        $('removeSubtitle').disabled = false;
+
+      } catch (error) {
+        $('subtitleStatus').textContent = error.message;
+      }
+    };
+
+    function loadSource(url) {
+      clearSubtitles();
+      destroyHls();
+
+      if (new URL(url).pathname
+          .toLowerCase().endsWith('.mpd')) {
+        loadDash(url);
+        return;
+      }
+
+      const isHls = new URL(url).pathname
+        .toLowerCase().endsWith('.m3u8');
+
+      if (!isHls) {
+        resetQuality('Original source quality');
+        player.src = url;
+        player.load();
+        return;
+      }
+
+      if (
+        !(window.Hls && Hls.isSupported()) &&
+        player.canPlayType(
+          'application/vnd.apple.mpegurl'
+        )
+      ) {
+        resetQuality('Automatic · Native HLS');
+        player.src = url;
+        player.load();
+        return;
+      }
+
+      if (window.Hls && Hls.isSupported()) {
+
+        hls = new Hls();
+
+        hls.on(Hls.Events.MANIFEST_PARSED, () => {
+          populateQuality();
+        });
+
+        hls.on(Hls.Events.LEVEL_SWITCHED, (event, data) => {
+          if (!hls) return;
+
+          const level = hls.levels[data.level];
+
+          if (level) {
+            qualityStatus.textContent =
+              'Current: ' + qualityLabel(level.height);
+          }
+        });
+
+        hls.loadSource(url);
+        hls.attachMedia(player);
+
+        hls.on(Hls.Events.ERROR, (event, data) => {
+          if (data.fatal) {
+            notice.textContent =
+              'Unable to play this HLS stream: ' +
+              data.details;
+            pendingState = null;
+            applyingRemote = false;
+            destroyHls();
+          }
+        });
+
+        return;
+      }
+
+      pendingState = null;
+      applyingRemote = false;
+      notice.textContent =
+        'HLS is not supported on this browser.';
+    }
+
+    async function applyState(data) {
+      player.playbackRate = 1;
+      const currentRevision = ++revision;
+      applyingRemote = true;
+
+      if (data.videoUrl !== currentSource) {
+        currentSource = data.videoUrl;
+        videoUrl.value = currentSource;
+        pendingState = data;
+        notice.textContent = 'Loading video...';
+
+        player.pause();
+        loadSource(currentSource);
+        return;
+      }
+
+      if (player.readyState === 0) {
+        pendingState = data;
+        return;
+      }
+
+      try {
+        const target = Math.min(
+          data.currentTime,
+          Number.isFinite(player.duration)
+            ? player.duration
+            : data.currentTime
+        );
+
+        if (Math.abs(player.currentTime - target) > 0.2) {
+          player.currentTime = target;
+        }
+
+        if (data.playing) {
+          await player.play();
+        } else {
+          player.pause();
+        }
+
+        if (currentRevision === revision) {
+          notice.textContent = '';
+        }
+      } catch {
+        if (currentRevision === revision) {
+          notice.textContent = 'Tap Play to enable playback.';
+        }
+      } finally {
+        setTimeout(() => {
+          if (currentRevision === revision) {
+            applyingRemote = false;
+          }
+        }, 500);
+      }
+    }
+
+    player.addEventListener('loadedmetadata', () => {
+      if (pendingState) {
+        const state = pendingState;
+        pendingState = null;
+        applyState(state);
+      }
+    });
+
+    player.addEventListener('error', () => {
+      pendingState = null;
+      applyingRemote = false;
+      notice.textContent =
+        'Unable to load this video. Check the URL or video format.';
+    });
+
+
+    function correctDrift(data) {
+      if (
+        applyingRemote ||
+        player.seeking ||
+        Date.now() - lastLocalAction < 1500
+      ) return;
+
+      if (data.videoUrl !== currentSource) {
+        applyState(data);
+        return;
+      }
+
+      if (player.readyState < 3) {
+        syncStatus.textContent = 'Buffering...';
+        syncStatus.style.color = '#f59e0b';
+        return;
+      }
+
+      const target = Math.min(
+        data.currentTime,
+        Number.isFinite(player.duration)
+          ? player.duration
+          : data.currentTime
+      );
+
+      if (player.ended && target >= player.duration - 0.1) {
+        player.playbackRate = 1;
+        syncStatus.textContent = 'Playback ended';
+        syncStatus.style.color = '#999';
+        return;
+      }
+
+      if (data.playing === player.paused) {
+        applyState({...data, currentTime: target});
+        return;
+      }
+
+      const drift = target - player.currentTime;
+      const difference = Math.abs(drift);
+
+      if (difference > 1) {
+        syncStatus.textContent = 'Resynchronizing...';
+        syncStatus.style.color = '#f59e0b';
+        applyState({...data, currentTime: target});
+      } else if (data.playing && difference > 0.25) {
+        player.playbackRate = drift > 0 ? 1.05 : 0.95;
+        syncStatus.textContent =
+          'Adjusting · ' + difference.toFixed(2) + 's';
+        syncStatus.style.color = '#f59e0b';
+      } else if (!data.playing && difference > 0.25) {
+        applyState({...data, currentTime: target});
+      } else {
+        player.playbackRate = 1;
+        syncStatus.textContent =
+          'In sync · ' + difference.toFixed(2) + 's';
+        syncStatus.style.color = '#4ade80';
+      }
+    }
+
+    socket.addEventListener('message', event => {
+      const data = JSON.parse(event.data);
+
+      if (data.type === 'sources' && roomCode) {
+        const previousCount = roomSources.length;
+
+        roomSources = data.sources || [];
+        activeSourceId = data.activeSourceId;
+
+        renderSources();
+
+        if (roomSources.length > previousCount) {
+          $('addSourceForm').reset();
+          $('addSourceForm').hidden = true;
+        }
+      }
+    });
+
+    socket.onmessage = event => {
+      const data = JSON.parse(event.data);
+
+
+      if (data.type === 'roomJoined') {
+        roomCode = data.roomCode;
+        participantId = data.participantId;
+        hostId = data.hostId;
+        sharedControls = data.sharedControls;
+
+        $('roomCode').textContent = roomCode;
+        $('lobby').hidden = true;
+        $('watchRoom').hidden = false;
+
+        updatePermissions();
+      }
+
+      if (data.type === 'roomLeft') {
+        resetRoom('You left the room.');
+      }
+
+      if (data.type === 'roomEnded') {
+        resetRoom('The host ended the room.');
+      }
+
+      if (data.type === 'participants') {
+        hostId = data.hostId;
+        sharedControls = data.sharedControls;
+
+        $('participantList').replaceChildren();
+
+        for (const person of data.participants || []) {
+          const row = document.createElement('div');
+
+          row.textContent = person.name +
+            (person.host ? ' · Host' : '') +
+            (person.id === participantId ? ' (You)' : '');
+
+          $('participantList').appendChild(row);
+        }
+
+        updatePermissions();
+
+        participants.textContent = `${data.count} connected`;
+      }
+
+      if (data.type === 'heartbeat' && roomCode) {
+        correctDrift(data);
+      }
+
+      if (data.type === 'sync' && roomCode) {
+        applyState(data);
+      }
+
+      if (data.type === 'error') {
+        notice.textContent = data.message;
+        $('lobbyNotice').textContent = data.message;
+      }
+    };
+  </script>
+</body>
+</html>

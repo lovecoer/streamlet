@@ -1,0 +1,33 @@
+# Dependencies
+node_modules/
+
+# Development backups
+backups/
+*.bak*
+*-phase-*
+
+# Experimental files
+tests/
+iframe-test.html
+playback-test.html
+
+# Sensitive configuration
+.env
+.env.*
+.dev.vars*
+*.pem
+*.key
+
+# Cloudflare local files
+.wrangler/
+
+# macOS files
+.DS_Store
+
+# Logs and archives
+*.log
+*.zip
+
+# Editor settings
+.vscode/
+.idea/
