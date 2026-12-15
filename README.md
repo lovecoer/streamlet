@@ -40,6 +40,10 @@ Just create a room, share your code, and enjoy the show.
 
 ## Installation
 
+<div align="center">
+  <img src="assets/streamlet-install.gif" width="720" alt="Animated Streamlet installation guide">
+</div>
+
 > Streamlet is currently in development. Public downloads
 > and the online server are coming soon.
 
