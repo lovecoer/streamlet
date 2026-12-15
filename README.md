@@ -47,7 +47,9 @@ Just create a room, share your code, and enjoy the show.
 > Streamlet is currently in development. Public downloads
 > and the online server are coming soon.
 
-Streamlet is not yet available on the Chrome Web Store.
+Streamlet is free, and so is my development budget. It's not on the Chrome Web Store yet because of the $5 developer fee. But hey, if someone wants to sponsor that $5, I wouldn't say no. 👀
+
+In the meantime, you can install it manually using the guide below.
 
 1. Download the [latest release](https://github.com/lovecoer/streamlet/releases/latest).
 2. Extract the downloaded ZIP file.
