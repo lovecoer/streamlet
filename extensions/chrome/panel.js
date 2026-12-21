@@ -3,6 +3,7 @@
 
   const root = document.createElement('div');
   root.id = 'streamlet-panel-root';
+  root.style.setProperty('display', 'none', 'important');
 
   const shadow = root.attachShadow({ mode: 'closed' });
 
@@ -245,13 +246,13 @@
   const handle = shadow.getElementById('handle');
   const minimize = shadow.getElementById('minimize');
 
-  let enabled=true, expanded=false, autoFade=true, autoMinimize=false, idleTimer, chatNotices=true;
+  let enabled=false, expanded=false, autoFade=true, autoMinimize=false, idleTimer, chatNotices=true;
   let dragging=false, moved=false, originY=0, originTop=0, position=.5, peekTimer;
   const peek=shadow.getElementById('chatPeek');
   function placeHandle(){const y=Math.max(32,Math.min(innerHeight-32,position*innerHeight));handle.style.top=y+'px';peek.style.top=Math.max(70,Math.min(innerHeight-70,y))+'px';}
-  function visibility(){panel.classList.toggle('closed',!enabled||!expanded);panel.inert=!enabled||!expanded;handle.classList.toggle('closed',!enabled||expanded);handle.inert=!enabled||expanded;if(!enabled||expanded)peek.classList.remove('show');}
+  function visibility(){root.style.setProperty('display',enabled?'block':'none','important');root.inert=!enabled;panel.classList.toggle('closed',!enabled||!expanded);panel.inert=!enabled||!expanded;handle.classList.toggle('closed',!enabled||expanded);handle.inert=!enabled||expanded;if(!enabled||expanded)peek.classList.remove('show');}
   let hoverEnabled=false, hoverOpen=false, hoverTimer, collapseTimer, hoverBlocked=false;
-  function openPanel(){hoverOpen=false;expanded=true;visibility();wake();refresh();}
+  function openPanel(){if(!enabled)return;hoverOpen=false;expanded=true;visibility();wake();refresh();}
   function closePanel(){hoverBlocked=true;hoverOpen=false;clearTimeout(hoverTimer);clearTimeout(collapseTimer);if(panel.contains(shadow.activeElement))shadow.activeElement.blur();expanded=false;overPanel=false;visibility();wake();}
   handle.onclick=()=>{if(!moved)openPanel();moved=false;};
   minimize.onclick=closePanel;
@@ -265,7 +266,7 @@
   panel.addEventListener('focusout',()=>queueMicrotask(queueCollapse));
   panel.addEventListener('pointerdown',()=>{hoverOpen=false;});
   document.addEventListener('pointermove',e=>{
-    if(e.pointerType==='touch')return;
+    if(!enabled||e.pointerType==='touch')return;
     overEdge=e.clientX>=innerWidth-12&&e.clientX<=innerWidth&&e.clientY>=0&&e.clientY<innerHeight;
     const r=handle.getBoundingClientRect();
     if(!expanded)overHandle=e.clientX>=r.left&&e.clientX<=r.right&&e.clientY>=r.top&&e.clientY<=r.bottom;
@@ -362,10 +363,11 @@
   document.addEventListener('keydown',unlockSound,true);
   function chime(){if(!soundEnabled||soundMuted||audio?.state!=='running')return;try{const t=audio.currentTime;for(const [i,hz] of [660,880].entries()){const o=audio.createOscillator(),g=audio.createGain(),start=t+i*.09;o.type='sine';o.frequency.value=hz;g.gain.setValueAtTime(0,start);g.gain.linearRampToValueAtTime(.045,start+.015);g.gain.exponentialRampToValueAtTime(.001,start+.15);o.connect(g);g.connect(audio.destination);o.start(start);o.stop(start+.16);}}catch{}}
   const minSetting=shadow.getElementById('autoMinimize'),fadeSetting=shadow.getElementById('panelFade'),chatSetting=shadow.getElementById('chatNotices');
-  function applyPrefs(v){hoverEnabled=v.expandOnHover===true;if(!hoverEnabled){clearTimeout(hoverTimer);hoverOpen=false;clearTimeout(collapseTimer);}else if(overHandle)scheduleHover();shadow.getElementById("expandOnHover").checked=hoverEnabled;shadow.getElementById("unreadSetting").checked=v.showUnread!==false;updateUnreadBadge();soundEnabled=v.soundEnabled!==false;soundMuted=v.soundMuted===true;shadow.getElementById("soundEnabled").checked=soundEnabled;shadow.getElementById("soundMuted").checked=soundMuted;enabled=v.sidePanelEnabled!==false;autoFade=v.autoFade!==false;autoMinimize=v.autoMinimize===true;chatNotices=v.chatNotices!==false;position=Number.isFinite(v.handlePosition)?v.handlePosition:.5;minSetting.checked=autoMinimize;fadeSetting.checked=autoFade;chatSetting.checked=chatNotices;if(!chatNotices)peek.classList.remove('show');placeHandle();visibility();wake();}
+  function applyPrefs(v){enabled=v.sidePanelEnabled!==false;if(!enabled){expanded=false;hoverOpen=false;hoverBlocked=false;overHandle=false;overPanel=false;overEdge=false;dragging=false;moved=false;clearTimeout(hoverTimer);clearTimeout(collapseTimer);clearTimeout(peekTimer);clearTimeout(toastTimer);toast.hidden=true;peek.classList.remove('show');if(shadow.activeElement)shadow.activeElement.blur();}visibility();hoverEnabled=v.expandOnHover===true;if(!hoverEnabled){clearTimeout(hoverTimer);hoverOpen=false;clearTimeout(collapseTimer);}else if(enabled&&overHandle)scheduleHover();shadow.getElementById("expandOnHover").checked=hoverEnabled;shadow.getElementById("unreadSetting").checked=v.showUnread!==false;updateUnreadBadge();soundEnabled=v.soundEnabled!==false;soundMuted=v.soundMuted===true;shadow.getElementById("soundEnabled").checked=soundEnabled;shadow.getElementById("soundMuted").checked=soundMuted;autoFade=v.autoFade!==false;autoMinimize=v.autoMinimize===true;chatNotices=v.chatNotices!==false;position=Number.isFinite(v.handlePosition)?v.handlePosition:.5;minSetting.checked=autoMinimize;fadeSetting.checked=autoFade;chatSetting.checked=chatNotices;if(!chatNotices)peek.classList.remove('show');placeHandle();visibility();wake();}
   const defaults={showUnread:true,soundEnabled:true,soundMuted:false,sidePanelEnabled:true,autoFade:true,autoMinimize:false,expandOnHover:false,chatNotices:true,handlePosition:.5};
-  function readPrefs(){chrome.storage.local.get(defaults).then(applyPrefs).catch(()=>{});}
-  readPrefs();chrome.storage.onChanged.addListener((c,a)=>{if(a==='local'&&Object.keys(defaults).some(k=>k in c))readPrefs();});
+  let prefsRevision=0;
+  function readPrefs(){const revision=++prefsRevision;chrome.storage.local.get(defaults).then(v=>{if(revision===prefsRevision)applyPrefs(v);}).catch(e=>console.warn('Streamlet preferences:',e));}
+  readPrefs();chrome.storage.onChanged.addListener((c,a)=>{if(a==='local'&&Object.keys(defaults).some(k=>k in c)){if(c.sidePanelEnabled?.newValue===false){enabled=false;visibility();}readPrefs();}});
   shadow.getElementById('soundEnabled').onchange=e=>chrome.storage.local.set({soundEnabled:e.target.checked});
   shadow.getElementById('soundMuted').onchange=e=>chrome.storage.local.set({soundMuted:e.target.checked});
   shadow.getElementById("unreadSetting").onchange=e=>{updateUnreadBadge();chrome.storage.local.set({showUnread:e.target.checked});};
@@ -400,7 +402,7 @@
   function markRead(){unread=0;updateUnreadBadge();}
   let noticeRoom=null, noticeIds=new Set(), refreshing=false;
   let memberRoom=null, memberIds=new Set();
-  function checkMembers(){const room=party.roomCode||null;const people=party.people||[];if(room!==memberRoom){memberRoom=room;memberIds=new Set(people.map(p=>p.id));return;}const joined=people.filter(p=>p.id!==party.participantId&&!memberIds.has(p.id));memberIds=new Set(people.map(p=>p.id));if(!room||!joined.length||!setting.checked)return;shadow.getElementById('toastTitle').textContent=joined.map(p=>p.name).join(', ')+' joined';shadow.getElementById('toastMessage').textContent=party.participants+' participants connected';chime();toast.hidden=false;clearTimeout(toastTimer);toastTimer=setTimeout(()=>{toast.hidden=true;},3000);}
+  function checkMembers(){const room=party.roomCode||null;const people=party.people||[];if(room!==memberRoom){memberRoom=room;memberIds=new Set(people.map(p=>p.id));return;}const joined=people.filter(p=>p.id!==party.participantId&&!memberIds.has(p.id));memberIds=new Set(people.map(p=>p.id));if(!enabled||!room||!joined.length||!setting.checked)return;shadow.getElementById('toastTitle').textContent=joined.map(p=>p.name).join(', ')+' joined';shadow.getElementById('toastMessage').textContent=party.participants+' participants connected';chime();toast.hidden=false;clearTimeout(toastTimer);toastTimer=setTimeout(()=>{toast.hidden=true;},3000);}
 
   function checkNotices(){const room=party.roomCode||null;const messages=party.chat||[];if(room!==noticeRoom){noticeRoom=room;markRead();noticeIds=new Set(messages.map(m=>m.id));peek.classList.remove('show');return;}const incoming=messages.filter(m=>!m.system&&!noticeIds.has(m.id)&&m.senderId!==party.participantId);noticeIds=new Set(messages.map(m=>m.id));if(enabled&&expanded&&activeTab==="chat"&&!document.hidden)markRead();else if(room&&incoming.length){unread+=incoming.length;updateUnreadBadge();}if(!room||!incoming.length)return;if(!expanded||activeTab!=="chat")chime();if(!enabled||!chatNotices||expanded)return;const m=incoming[incoming.length-1];el('peekName').textContent=m.name;el('peekText').textContent=String(m.text).slice(0,160);peek.classList.add('show');clearTimeout(peekTimer);peekTimer=setTimeout(()=>peek.classList.remove('show'),5000);}
   for(const event of ['keydown','keyup','keypress'])el('selfName').addEventListener(event,e=>e.stopPropagation());
@@ -426,7 +428,7 @@
     if (!setting.checked) toast.hidden = true;
   });
   chrome.runtime.onMessage.addListener(message => {
-    if (message.type !== 'playbackNotice' || !setting.checked) return;
+    if (!enabled || message.type !== 'playbackNotice' || !setting.checked) return;
     shadow.getElementById('toastTitle').textContent = message.playing
       ? 'Playback resumed' : 'Playback paused';
     shadow.getElementById('toastMessage').textContent = message.playing
